@@ -41,7 +41,8 @@ jobs:
           Set-Content "$root\5.9.8\old.txt" 'old'
           Set-Content "$root\5.9.9\held.txt" 'held'
           $held = [System.IO.File]::Open("$root\5.9.9\held.txt", 'Open', 'Read', 'Read')
-          $t1 = Measure-Command { Start-Process -FilePath $exe -ArgumentList '--onlykey-smoke' -Wait }
+          # Process.WaitForExit, not Start-Process -Wait: that also waits for nw.exe, the launcher's child
+          $t1 = Measure-Command { $l = [System.Diagnostics.Process]::Start($exe, '--onlykey-smoke'); if (-not $l.WaitForExit(600000)) { throw 'launcher did not exit' }; "launcher exit code $($l.ExitCode)" | Out-Host }
           "first run: $([int]$t1.TotalSeconds) s"
           Start-Sleep -Seconds 15
           $dir = Join-Path $root $ver
@@ -56,7 +57,7 @@ jobs:
           $p | Stop-Process -Force; Start-Sleep -Seconds 3
           Get-Process nw -ErrorAction SilentlyContinue | Stop-Process -Force
           $stamp = (Get-Item (Join-Path $dir 'nw.exe')).LastWriteTimeUtc
-          $t2 = Measure-Command { Start-Process -FilePath $exe -Wait }
+          $t2 = Measure-Command { $l = [System.Diagnostics.Process]::Start($exe); if (-not $l.WaitForExit(120000)) { throw 'launcher did not exit' } }
           "second run: $([math]::Round($t2.TotalSeconds,1)) s"
           if ((Get-Item (Join-Path $dir 'nw.exe')).LastWriteTimeUtc -ne $stamp) { throw 'second run unpacked again' } else { 'second run reused the unpacked copy' }
           Start-Sleep -Seconds 10
